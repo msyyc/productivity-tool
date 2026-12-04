@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Email Draft Preview</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px 16px 40px;
+      background-color: #f5f5f5;
+      color: #222222;
+      font-family: Calibri, "Segoe UI", Arial, sans-serif;
+      font-size: 14.5px;
+      line-height: 1.55;
+    }
+    .shell {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .envelope {
+      background-color: #fafafa;
+      border: 1px solid #d9d9d9;
+      border-bottom: none;
+      padding: 12px 20px;
+      font-size: 13px;
+      color: #444444;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .envelope-meta { flex: 1; min-width: 0; }
+    .envelope-row { margin: 2px 0; }
+    .envelope-label { display: inline-block; width: 58px; font-weight: 600; color: #666666; }
+    .envelope-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .copy-btn {
+      border: 1px solid #333333;
+      background-color: #222222;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background-color: #000000; }
+    .copy-btn.copied { background-color: #107c10; border-color: #107c10; }
+    .copy-status { font-size: 12px; color: #555555; min-height: 16px; }
+
+    .email-paper {
+      background-color: #ffffff;
+      border: 1px solid #d9d9d9;
+      padding: 24px 28px 28px;
+    }
+    #email-content h2,
+    #email-content h3,
+    #email-content h4 {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 20px 0 8px;
+      color: #111111;
+    }
+    #email-content > h2:first-child,
+    #email-content > h3:first-child,
+    #email-content > h4:first-child {
+      margin-top: 0;
+    }
+    #email-content p {
+      margin: 0 0 10px;
+    }
+    #email-content ul,
+    #email-content ol {
+      margin: 0 0 10px;
+      padding-left: 20px;
+    }
+    #email-content li {
+      margin: 4px 0;
+    }
+    #email-content table.simple-table {
+      border-collapse: collapse;
+      width: 520px;
+      max-width: 100%;
+      margin: 6px 0 8px;
+      font-size: 14px;
+    }
+    #email-content table.simple-table th,
+    #email-content table.simple-table td {
+      border: 1px solid #cccccc;
+      padding: 6px 10px;
+    }
+    #email-content table.simple-table th {
+      text-align: left;
+      font-weight: 700;
+    }
+    #email-content table.simple-table th.num,
+    #email-content table.simple-table td.num {
+      text-align: right;
+    }
+    #email-content .muted {
+      font-size: 12.5px;
+      color: #555555;
+    }
+    #email-content a {
+      color: #0563c1;
+    }
+    #email-content blockquote {
+      margin: 6px 0 10px 12px;
+      padding-left: 10px;
+      border-left: 2px solid #bfbfbf;
+      color: #444444;
+    }
+    #email-content hr {
+      border: none;
+      border-top: 1px solid #d9d9d9;
+      margin: 14px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Envelope and copy button live outside #email-content so they are never copied into Outlook -->
+    <div class="envelope">
+      <div class="envelope-meta">
+        <div class="envelope-row"><span class="envelope-label">To:</span> Recipient One; Recipient Two</div>
+        <div class="envelope-row"><span class="envelope-label">Cc:</span> Optional Cc Recipient</div>
+        <div class="envelope-row"><span class="envelope-label">Subject:</span> <strong>Subject Line (YYYY-MM-DD)</strong></div>
+      </div>
+      <div class="envelope-actions">
+        <button id="copy-outlook-btn" class="copy-btn" type="button">Copy for Outlook</button>
+        <span id="copy-status" class="copy-status" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="email-paper">
+      <!-- Single source of truth: edit email content here; the copy helper serializes it to Outlook-safe HTML -->
+      <div id="email-content">
+        <h3>1. Summary</h3>
+        <ul>
+          <li><strong>Status:</strong> Brief overall status.</li>
+          <li><strong>Key highlights:</strong> Concise bulleted progress or decision points.
+            <ul>
+              <li>Optional sub-bullet with specific owner or milestone.</li>
+            </ul>
+          </li>
+        </ul>
+
+        <!-- Optional inline SVG chart: automatically rasterized to 2x-DPI PNG when copied for Outlook -->
+        <!--
+        <h3>2. Chart</h3>
+        <div style="margin: 6px 0 6px;">
+          <svg viewBox="0 0 620 240" width="620" height="240" style="max-width: 100%; height: auto; display: block; border: 1px solid #d9d9d9; background: #ffffff;" role="img" aria-label="Chart description">
+            ...
+          </svg>
+        </div>
+        <p class="muted">Short chart caption or data source link.</p>
+        -->
+
+        <h3>2. Metrics Snapshot</h3>
+        <table class="simple-table" data-outlook-width="520">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th class="num" width="90">Count</th>
+              <th class="num" width="110">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Completed</td>
+              <td class="num">8</td>
+              <td class="num">80%</td>
+            </tr>
+            <tr>
+              <td>Remaining</td>
+              <td class="num">2</td>
+              <td class="num">20%</td>
+            </tr>
+            <tr>
+              <td><strong>Total</strong></td>
+              <td class="num"><strong>10</strong></td>
+              <td class="num"><strong>100%</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="muted">Optional footnote or link: <a href="https://example.com">Source dashboard</a>.</p>
+
+        <h3>3. Risks &amp; Next Steps</h3>
+        <ul>
+          <li><strong>Risk / dependency:</strong> Concrete owner and expected resolution timeline.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("copy-outlook-btn");
+      const statusEl = document.getElementById("copy-status");
+      const contentRoot = document.getElementById("email-content");
+      const pngCache = new Map();
+
+      const FONT = "font-family:Calibri,'Segoe UI',Arial,sans-serif;";
+      const STYLES = {
+        wrapper: FONT + "font-size:11pt;line-height:150%;",
+        heading: FONT + "font-size:11.5pt;line-height:150%;margin-top:0pt;margin-bottom:6pt;mso-margin-top-alt:0pt;mso-margin-bottom-alt:6pt;",
+        paragraph: FONT + "font-size:11pt;line-height:150%;margin-top:0pt;margin-bottom:6pt;mso-margin-top-alt:0pt;mso-margin-bottom-alt:6pt;",
+        muted: FONT + "font-size:9.5pt;line-height:145%;margin-top:4pt;margin-bottom:6pt;mso-margin-top-alt:4pt;mso-margin-bottom-alt:6pt;",
+        list: "margin-top:0pt;margin-bottom:6pt;padding-left:20pt;",
+        subList: "margin-top:4pt;margin-bottom:4pt;padding-left:20pt;",
+        listItem: FONT + "font-size:11pt;line-height:150%;margin-top:0pt;margin-bottom:5pt;mso-margin-top-alt:0pt;mso-margin-bottom-alt:5pt;",
+        blockquote: FONT + "font-size:11pt;line-height:150%;margin-top:4pt;margin-bottom:6pt;margin-left:14pt;padding-left:8pt;border-left:2px solid #bfbfbf;mso-margin-top-alt:4pt;mso-margin-bottom-alt:6pt;",
+        spacer: '<p style="' + FONT + 'font-size:8pt;line-height:8pt;margin-top:0pt;margin-bottom:0pt;">&nbsp;</p>'
+      };
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function getSvgDimensions(svgEl) {
+        let width = parseFloat(svgEl.getAttribute("width"));
+        let height = parseFloat(svgEl.getAttribute("height"));
+        if ((!width || !height) && svgEl.getAttribute("viewBox")) {
+          const parts = svgEl.getAttribute("viewBox").trim().split(/[\s,]+/).map(Number);
+          if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+            width = width || parts[2];
+            height = height || parts[3];
+          }
+        }
+        if ((!width || !height) && typeof svgEl.getBoundingClientRect === "function") {
+          const rect = svgEl.getBoundingClientRect();
+          width = width || rect.width;
+          height = height || rect.height;
+        }
+        return {
+          width: Math.round(width || 620),
+          height: Math.round(height || 264)
+        };
+      }
+
+      function svgToPngDataUrl(svgEl) {
+        return new Promise((resolve, reject) => {
+          const { width, height } = getSvgDimensions(svgEl);
+          const clone = svgEl.cloneNode(true);
+          clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          clone.setAttribute("width", String(width));
+          clone.setAttribute("height", String(height));
+          clone.setAttribute("style", "font-family: Calibri, 'Segoe UI', Arial, sans-serif; background: #ffffff;");
+          const xml = new XMLSerializer().serializeToString(clone);
+          const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+          const img = new Image();
+          img.onload = function () {
+            const scale = 2;
+            const canvas = document.createElement("canvas");
+            canvas.width = width * scale;
+            canvas.height = height * scale;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve({ dataUrl: canvas.toDataURL("image/png"), width });
+          };
+          img.onerror = reject;
+          img.src = svgUrl;
+        });
+      }
+
+      async function ensureAllSvgsRasterized() {
+        const svgs = Array.from(contentRoot.querySelectorAll("svg"));
+        await Promise.all(
+          svgs.map(async (svgEl) => {
+            if (!pngCache.has(svgEl)) {
+              try {
+                pngCache.set(svgEl, await svgToPngDataUrl(svgEl));
+              } catch (_) {}
+            }
+          })
+        );
+      }
+
+      // Pre-render inline SVGs on load so clicking Copy stays fast and synchronous-fallback safe
+      ensureAllSvgsRasterized();
+
+      function serializeInline(node) {
+        if (node.nodeType === 3) {
+          return escapeHtml(node.nodeValue);
+        }
+        if (node.nodeType !== 1) {
+          return "";
+        }
+        const tag = node.tagName.toLowerCase();
+        if (tag === "br") return "<br />";
+        const children = Array.from(node.childNodes).map(serializeInline).join("");
+        if (tag === "strong" || tag === "b") return "<strong>" + children + "</strong>";
+        if (tag === "em" || tag === "i") return "<em>" + children + "</em>";
+        if (tag === "u") return "<u>" + children + "</u>";
+        if (tag === "s" || tag === "del") return "<s>" + children + "</s>";
+        if (tag === "sup") return "<sup>" + children + "</sup>";
+        if (tag === "sub") return "<sub>" + children + "</sub>";
+        if (tag === "code") {
+          return '<code style="font-family:Consolas,monospace;font-size:10pt;">' + children + "</code>";
+        }
+        if (tag === "a") {
+          const href = node.getAttribute("href");
+          if (href) {
+            return '<a href="' + escapeHtml(href) + '">' + children + "</a>";
+          }
+          return children;
+        }
+        return children;
+      }
+
+      function serializeList(listEl, isNested) {
+        const tag = listEl.tagName.toLowerCase();
+        const style = isNested ? STYLES.subList : STYLES.list;
+        const items = Array.from(listEl.children)
+          .filter((child) => child.tagName && child.tagName.toLowerCase() === "li")
+          .map((li) => {
+            const parts = Array.from(li.childNodes).map((child) => {
+              if (child.nodeType === 1) {
+                const cTag = child.tagName.toLowerCase();
+                if (cTag === "ul" || cTag === "ol") {
+                  return serializeList(child, true);
+                }
+              }
+              return serializeInline(child);
+            });
+            return '<li style="' + STYLES.listItem + '">' + parts.join("") + "</li>";
+          })
+          .join("");
+        return "<" + tag + ' style="' + style + '">' + items + "</" + tag + ">";
+      }
+
+      function serializeTable(tableEl) {
+        const rawWidth = tableEl.getAttribute("data-outlook-width") || tableEl.getAttribute("width") || "520";
+        const widthNum = parseInt(rawWidth, 10) || 520;
+        const rows = Array.from(tableEl.querySelectorAll("tr")).map((tr) => {
+          const cells = Array.from(tr.children)
+            .filter((cell) => {
+              const t = cell.tagName && cell.tagName.toLowerCase();
+              return t === "th" || t === "td";
+            })
+            .map((cell) => {
+              const tag = cell.tagName.toLowerCase();
+              const isRight = cell.classList.contains("num") || cell.getAttribute("align") === "right";
+              const align = isRight ? "right" : (tag === "th" ? "left" : cell.getAttribute("align") || "");
+              const colWidth = cell.getAttribute("width");
+              const colspan = cell.getAttribute("colspan");
+              const rowspan = cell.getAttribute("rowspan");
+
+              let attrs = "";
+              if (align) attrs += ' align="' + escapeHtml(align) + '"';
+              if (colWidth) attrs += ' width="' + escapeHtml(colWidth) + '"';
+              if (colspan) attrs += ' colspan="' + escapeHtml(colspan) + '"';
+              if (rowspan) attrs += ' rowspan="' + escapeHtml(rowspan) + '"';
+
+              const textAlignCss = align ? "text-align:" + align + ";" : "";
+              const cellStyle = textAlignCss + "padding:7px 10px;border:1px solid #bfbfbf;line-height:140%;";
+              const inner = Array.from(cell.childNodes).map(serializeInline).join("");
+              return "<" + tag + attrs + ' style="' + cellStyle + '">' + inner + "</" + tag + ">";
+            })
+            .join("");
+          return "<tr>" + cells + "</tr>";
+        }).join("");
+
+        return (
+          '<table width="' + widthNum + '" cellpadding="7" cellspacing="0" border="1" ' +
+          'style="width:' + widthNum + 'px;border-collapse:collapse;border:1px solid #bfbfbf;' +
+          FONT + 'font-size:10.5pt;line-height:140%;">' +
+          rows +
+          "</table>"
+        );
+      }
+
+      function serializeBlocks(container, state) {
+        const out = [];
+        for (const node of Array.from(container.childNodes)) {
+          if (node.nodeType !== 1) continue;
+          const tag = node.tagName.toLowerCase();
+
+          if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
+            if (state.hasEmittedBlock) {
+              out.push(STYLES.spacer);
+            }
+            const inner = Array.from(node.childNodes).map(serializeInline).join("");
+            const wrapped = /^\s*<strong>[\s\S]*<\/strong>\s*$/i.test(inner) ? inner : "<strong>" + inner + "</strong>";
+            out.push('<p style="' + STYLES.heading + '">' + wrapped + "</p>");
+            state.hasEmittedBlock = true;
+          } else if (tag === "p" || tag === "figcaption") {
+            const isMuted = tag === "figcaption" || node.classList.contains("muted");
+            const inner = Array.from(node.childNodes).map(serializeInline).join("");
+            out.push('<p style="' + (isMuted ? STYLES.muted : STYLES.paragraph) + '">' + inner + "</p>");
+            state.hasEmittedBlock = true;
+          } else if (tag === "ul" || tag === "ol") {
+            out.push(serializeList(node, false));
+            state.hasEmittedBlock = true;
+          } else if (tag === "table") {
+            out.push(serializeTable(node));
+            state.hasEmittedBlock = true;
+          } else if (tag === "svg") {
+            const rendered = pngCache.get(node);
+            if (rendered && rendered.dataUrl) {
+              const alt = node.getAttribute("aria-label") || "Chart";
+              out.push(
+                '<p style="margin-top:4pt;margin-bottom:6pt;">' +
+                '<img src="' + rendered.dataUrl + '" width="' + rendered.width + '" alt="' + escapeHtml(alt) + '" ' +
+                'style="display:block;width:' + rendered.width + 'px;max-width:100%;height:auto;border:1px solid #d9d9d9;" />' +
+                "</p>"
+              );
+              state.hasEmittedBlock = true;
+            }
+          } else if (tag === "img") {
+            const src = node.getAttribute("src") || "";
+            const alt = node.getAttribute("alt") || "";
+            const w = node.getAttribute("width");
+            const wAttr = w ? ' width="' + escapeHtml(w) + '"' : "";
+            const wCss = w ? "width:" + escapeHtml(w) + "px;" : "";
+            out.push(
+              '<p style="margin-top:4pt;margin-bottom:6pt;">' +
+              '<img src="' + escapeHtml(src) + '"' + wAttr + ' alt="' + escapeHtml(alt) + '" ' +
+              'style="display:block;' + wCss + 'max-width:100%;height:auto;" />' +
+              "</p>"
+            );
+            state.hasEmittedBlock = true;
+          } else if (tag === "blockquote") {
+            const blockPs = Array.from(node.children).filter((c) => c.tagName && c.tagName.toLowerCase() === "p");
+            if (blockPs.length > 0) {
+              for (const bp of blockPs) {
+                const inner = Array.from(bp.childNodes).map(serializeInline).join("");
+                out.push('<p style="' + STYLES.blockquote + '">' + inner + "</p>");
+              }
+            } else {
+              const inner = Array.from(node.childNodes).map(serializeInline).join("");
+              out.push('<p style="' + STYLES.blockquote + '">' + inner + "</p>");
+            }
+            state.hasEmittedBlock = true;
+          } else if (tag === "hr") {
+            out.push('<hr style="border:none;border-top:1px solid #bfbfbf;margin:10pt 0;" />');
+            state.hasEmittedBlock = true;
+          } else if (tag === "div" || tag === "section" || tag === "figure") {
+            out.push(serializeBlocks(node, state));
+          }
+        }
+        return out.join("");
+      }
+
+      function buildOutlookHtml() {
+        const state = { hasEmittedBlock: false };
+        return '<div style="' + STYLES.wrapper + '">' + serializeBlocks(contentRoot, state) + "</div>";
+      }
+
+      function copyRichHtmlSync(html, plainText) {
+        let copied = false;
+        const onCopy = (e) => {
+          e.preventDefault();
+          if (e.clipboardData) {
+            e.clipboardData.setData("text/html", html);
+            e.clipboardData.setData("text/plain", plainText);
+            copied = true;
+          }
+        };
+        const sentinel = document.createElement("div");
+        sentinel.style.position = "fixed";
+        sentinel.style.left = "-99999px";
+        sentinel.textContent = "copy";
+        document.body.appendChild(sentinel);
+        const range = document.createRange();
+        range.selectNodeContents(sentinel);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.addEventListener("copy", onCopy);
+        try {
+          const ok = document.execCommand("copy");
+          return copied || ok;
+        } finally {
+          document.removeEventListener("copy", onCopy);
+          sel.removeAllRanges();
+          document.body.removeChild(sentinel);
+        }
+      }
+
+      btn.addEventListener("click", async function () {
+        btn.disabled = true;
+        try {
+          const needsRaster = Array.from(contentRoot.querySelectorAll("svg")).some((el) => !pngCache.has(el));
+          if (needsRaster) {
+            await ensureAllSvgsRasterized();
+          }
+          const html = buildOutlookHtml();
+          const plainText = contentRoot.innerText;
+          let ok = false;
+          if (navigator.clipboard && window.ClipboardItem) {
+            try {
+              await navigator.clipboard.write([
+                new ClipboardItem({
+                  "text/html": new Blob([html], { type: "text/html" }),
+                  "text/plain": new Blob([plainText], { type: "text/plain" })
+                })
+              ]);
+              ok = true;
+            } catch (_) {}
+          }
+          if (!ok) ok = copyRichHtmlSync(html, plainText);
+          if (ok) {
+            btn.classList.add("copied");
+            btn.textContent = "Copied \u2713";
+            statusEl.textContent = "Paste (Ctrl+V) into Outlook";
+          } else {
+            statusEl.textContent = "Select email & press Ctrl+C";
+          }
+        } catch (err) {
+          statusEl.textContent = "Copy failed: " + (err && err.message ? err.message : err);
+        } finally {
+          btn.disabled = false;
+          setTimeout(() => {
+            btn.classList.remove("copied");
+            btn.textContent = "Copy for Outlook";
+          }, 3000);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

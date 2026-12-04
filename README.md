@@ -58,6 +58,16 @@ pwsh -NoProfile -File .\.github\skills\teams-export\scripts\Export-TeamsChannel.
     -OutputDir '.\teams-export'
 ```
 
+## Outlook email drafting
+
+The [`write-outlook-email` skill](.github/skills/write-outlook-email/SKILL.md) drafts
+and refines Outlook-ready emails as standalone `.html` preview files opened in the
+GitHub Copilot app's browser canvas. Each preview includes a reviewable envelope
+(`To`, `Cc`, `Subject`) and a **`Copy for Outlook`** button that copies clean,
+Dark-Mode-safe semantic HTML with Outlook-compatible spacing, bordered tables, and
+2x-DPI PNG rasterization for inline SVG charts, backed by a reusable template at
+[`.github/skills/write-outlook-email/assets/email-template.html`](.github/skills/write-outlook-email/assets/email-template.html).
+
 ## timer.ps1
 A simple PowerShell timer script for tracking time during tasks.
 
