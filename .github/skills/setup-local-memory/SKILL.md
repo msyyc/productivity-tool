@@ -21,6 +21,7 @@ Run the bundled `install.ps1` script on Windows:
 - Creates `msyyc/my-auto-copilot-memory` as a **private** GitHub repository if it does not exist (pass `-NoCreateRepo` to skip creation).
 - Clones or pulls the repository into `$HOME\.copilot\memory-repo`.
 - Installs `memory.json`, `memory-config.json`, `memory-recall.ps1`, `memory-save.ps1`, and `memory-sync.ps1` into `$HOME\.copilot\hooks\`.
+- Configures automatic pull and push throttling (default `-SyncIntervalMinutes 30`, tracked locally via `.git\memory-last-pull.txt` and `.git\memory-last-push.txt`) so Git sync runs at most once every 30 minutes per direction.
 - Installs `SKILL.md` into `$HOME\.copilot\skills\memory\`.
 - Runs local self-checks on the installed hooks and Git remote.
 

@@ -2,15 +2,39 @@ $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
-function Get-MemoryRepoDir {
+function Get-MemoryConfig {
+    $result = @{
+        memoryRepoDir       = (Join-Path $HOME '.copilot\memory-repo')
+        syncIntervalMinutes = 30
+    }
     $configPath = Join-Path $PSScriptRoot 'memory-config.json'
     if (Test-Path -LiteralPath $configPath) {
         try {
             $cfg = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($cfg.memoryRepoDir) { return $cfg.memoryRepoDir }
+            if ($cfg.memoryRepoDir) { $result.memoryRepoDir = $cfg.memoryRepoDir }
+            if ($null -ne $cfg.syncIntervalMinutes -and [double]$cfg.syncIntervalMinutes -ge 0) {
+                $result.syncIntervalMinutes = [double]$cfg.syncIntervalMinutes
+            }
         } catch {}
     }
-    return (Join-Path $HOME '.copilot\memory-repo')
+    return $result
+}
+
+function Test-PushDue {
+    param(
+        [string]$MemoryRepoDir,
+        [double]$IntervalMinutes
+    )
+    if ($IntervalMinutes -le 0) { return $true }
+    $stampFile = Join-Path $MemoryRepoDir '.git\memory-last-push.txt'
+    if (-not (Test-Path -LiteralPath $stampFile)) { return $true }
+    try {
+        $rawTs = (Get-Content -LiteralPath $stampFile -Raw -Encoding UTF8).Trim()
+        $lastPush = [DateTimeOffset]::Parse($rawTs, [System.Globalization.CultureInfo]::InvariantCulture)
+        return (([DateTimeOffset]::UtcNow - $lastPush).TotalMinutes -ge $IntervalMinutes)
+    } catch {
+        return $true
+    }
 }
 
 try {
@@ -18,25 +42,36 @@ try {
     if (-not $raw) { '{}'; exit 0 }
     $event = $raw | ConvertFrom-Json
 
-    $memoryRepoDir = Get-MemoryRepoDir
+    $config = Get-MemoryConfig
+    $memoryRepoDir = $config.memoryRepoDir
     if (-not (Test-Path -LiteralPath (Join-Path $memoryRepoDir 'notes') -PathType Container)) {
         '{}'
         exit 0
     }
 
     if ($event.stop_hook_active -eq $true) {
-        # Trigger background sync only when local notes actually changed
+        # Trigger background sync only when interval elapsed and local changes exist
         try {
-            $dirty = & git -C $memoryRepoDir status --porcelain 2>$null
-            if ($LASTEXITCODE -eq 0 -and $dirty) {
-                $syncScript = Join-Path $PSScriptRoot 'memory-sync.ps1'
-                Start-Process -FilePath 'powershell' -ArgumentList @(
-                    '-NoProfile',
-                    '-ExecutionPolicy', 'Bypass',
-                    '-WindowStyle', 'Hidden',
-                    '-File', $syncScript,
-                    '-Action', 'push'
-                ) -WindowStyle Hidden | Out-Null
+            if (Test-PushDue -MemoryRepoDir $memoryRepoDir -IntervalMinutes $config.syncIntervalMinutes) {
+                $dirty = & git -C $memoryRepoDir status --porcelain 2>$null
+                $hasDirty = ($LASTEXITCODE -eq 0 -and $dirty)
+                $hasAhead = $false
+                if (-not $hasDirty) {
+                    $aheadRaw = & git -C $memoryRepoDir rev-list --count '@{u}..HEAD' 2>$null
+                    if ($LASTEXITCODE -eq 0 -and $aheadRaw -and [int]$aheadRaw.Trim() -gt 0) {
+                        $hasAhead = $true
+                    }
+                }
+                if ($hasDirty -or $hasAhead) {
+                    $syncScript = Join-Path $PSScriptRoot 'memory-sync.ps1'
+                    Start-Process -FilePath 'powershell' -ArgumentList @(
+                        '-NoProfile',
+                        '-ExecutionPolicy', 'Bypass',
+                        '-WindowStyle', 'Hidden',
+                        '-File', $syncScript,
+                        '-Action', 'push'
+                    ) -WindowStyle Hidden | Out-Null
+                }
             }
         } catch {}
         '{}'

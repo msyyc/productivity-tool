@@ -5,6 +5,8 @@ param(
 
     [string]$Repo = 'msyyc/my-auto-copilot-memory',
 
+    [int]$SyncIntervalMinutes = 30,
+
     [string]$CopilotHome = (Join-Path $HOME '.copilot'),
 
     [switch]$NoCreateRepo,
@@ -197,8 +199,9 @@ function Install-HooksAndSkill {
     }
 
     $configObj = [ordered]@{
-        repo          = $Repo
-        memoryRepoDir = $MemoryRepoDir
+        repo                = $Repo
+        memoryRepoDir       = $MemoryRepoDir
+        syncIntervalMinutes = $SyncIntervalMinutes
     }
     $configJson = ($configObj | ConvertTo-Json -Depth 4) + "`n"
     [System.IO.File]::WriteAllText($ConfigFile, $configJson, (New-Object System.Text.UTF8Encoding($false)))
@@ -241,9 +244,9 @@ function Invoke-SelfCheck {
     }
     Write-Ok 'memory-save.ps1 passed pass-1 (block) and pass-2 (allow) checks'
 
-    # 4. Dry-run memory-sync.ps1 pull
+    # 4. Dry-run memory-sync.ps1 pull (forced so self-check verifies remote access)
     $syncInput = @{ cwd = (Get-Location).Path } | ConvertTo-Json -Compress
-    $syncOut = $syncInput | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $HooksDir 'memory-sync.ps1') -Action pull
+    $syncOut = $syncInput | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $HooksDir 'memory-sync.ps1') -Action pull -Force
     $null = $syncOut | ConvertFrom-Json
     Write-Ok 'memory-sync.ps1 pull check passed'
 }
@@ -268,7 +271,8 @@ function Show-Status {
 
     if (Test-Path -LiteralPath $ConfigFile) {
         $cfg = Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        Write-Ok "Config: repo=$($cfg.repo), dir=$($cfg.memoryRepoDir)"
+        $interval = if ($null -ne $cfg.syncIntervalMinutes) { $cfg.syncIntervalMinutes } else { 30 }
+        Write-Ok "Config: repo=$($cfg.repo), dir=$($cfg.memoryRepoDir), syncIntervalMinutes=$interval"
     } else {
         Write-Warn "Config file missing ($ConfigFile)"
     }
@@ -297,6 +301,15 @@ function Show-Status {
             Write-Warn 'Memory repo has uncommitted local changes.'
         } else {
             Write-Ok 'Memory repo working tree is clean'
+        }
+        foreach ($kind in @('pull', 'push')) {
+            $stampPath = Join-Path $MemoryRepoDir ".git\memory-last-$kind.txt"
+            if (Test-Path -LiteralPath $stampPath) {
+                $rawTs = (Get-Content -LiteralPath $stampPath -Raw -Encoding UTF8).Trim()
+                Write-Ok "Last ${kind}: $rawTs"
+            } else {
+                Write-Ok "Last ${kind}: never"
+            }
         }
     } else {
         Write-Warn "Memory repo not found at $MemoryRepoDir"
