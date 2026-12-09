@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:COPILOT_HOOK_DIR 'memory-sync.ps1') -Action pull",
+        "timeoutSec": 15
+      }
+    ],
+    "userPromptTransformed": [
+      {
+        "type": "command",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:COPILOT_HOOK_DIR 'memory-recall.ps1')",
+        "timeoutSec": 15
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:COPILOT_HOOK_DIR 'memory-save.ps1')",
+        "timeoutSec": 15
+      }
+    ],
+    "sessionEnd": [
+      {
+        "type": "command",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:COPILOT_HOOK_DIR 'memory-sync.ps1') -Action push",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}
