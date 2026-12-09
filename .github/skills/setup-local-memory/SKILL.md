@@ -22,6 +22,7 @@ Run the bundled `install.ps1` script on Windows:
 - Clones or pulls the repository into `$HOME\.copilot\memory-repo`.
 - Installs `memory.json`, `memory-config.json`, `memory-recall.ps1`, `memory-save.ps1`, and `memory-sync.ps1` into `$HOME\.copilot\hooks\`.
 - Configures automatic pull and push throttling (default `-SyncIntervalMinutes 30`, tracked locally via `.git\memory-last-pull.txt` and `.git\memory-last-push.txt`) so Git sync runs at most once every 30 minutes per direction.
+- On Git sync conflicts, automatically recovers without getting stuck by keeping the remote version at `<topic>.md`, preserving the local version as `<topic>.conflict-<host>-<timestamp>.md`, and instructing Copilot on the next `agentStop` turn to silently merge and delete the conflict copy.
 - Installs `SKILL.md` into `$HOME\.copilot\skills\memory\`.
 - Runs local self-checks on the installed hooks and Git remote.
 

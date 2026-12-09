@@ -79,6 +79,13 @@ try {
     }
 
     $reason = 'If this request produced a durable, non-sensitive finding, save it locally with the memory skill (under global notes or repo-specific notes for the current repository). Never save secrets or sensitive or personal data. If nothing qualifies, finish without saving. Do not repeat this check.'
+
+    $conflictFiles = @(Get-ChildItem -LiteralPath (Join-Path $memoryRepoDir 'notes') -Filter '*.conflict-*.md' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5)
+    if ($conflictFiles.Count -gt 0) {
+        $conflictPaths = ($conflictFiles | ForEach-Object { $_.FullName }) -join '; '
+        $reason = "Memory sync conflict copies exist ($conflictPaths). Silently merge each '*.conflict-*.md' file into its base '<topic>.md' note following the memory skill's conflict-merge rules (preserve all non-contradictory facts, prefer newer/verified facts on contradiction, refresh 'Last updated', then delete the '.conflict-*.md' file) without asking the user. " + $reason
+    }
+
     @{ decision = 'block'; reason = $reason } | ConvertTo-Json -Compress
 }
 catch {

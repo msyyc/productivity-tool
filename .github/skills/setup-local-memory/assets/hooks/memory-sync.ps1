@@ -50,6 +50,109 @@ function Write-SyncStamp {
     [System.IO.File]::WriteAllText($StampFile, $nowUtc, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+function Invoke-Git {
+    param(
+        [string]$RepoDir,
+        [string[]]$GitArgs
+    )
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & git -C $RepoDir @GitArgs 2>$null
+        return [pscustomobject]@{
+            ExitCode = $LASTEXITCODE
+            Output   = $output
+        }
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+}
+
+function Invoke-PullWithConflictRecovery {
+    param([string]$MemoryRepoDir)
+
+    $gitDir = Join-Path $MemoryRepoDir '.git'
+    $r = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('pull', '--rebase', '--autostash', '--quiet')
+    if ($r.ExitCode -eq 0) {
+        return $true
+    }
+
+    $inRebase = (Test-Path -LiteralPath (Join-Path $gitDir 'rebase-merge')) -or
+                (Test-Path -LiteralPath (Join-Path $gitDir 'rebase-apply'))
+    if (-not $inRebase) {
+        # Likely offline or network error; keep local state untouched for next attempt
+        return $false
+    }
+
+    # Abort stuck rebase cleanly and fall back to merge + conflict-copy preservation
+    $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('rebase', '--abort')
+
+    $dirtyRes = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('status', '--porcelain')
+    if ($dirtyRes.ExitCode -eq 0 -and $dirtyRes.Output) {
+        $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('add', '-A')
+        $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('commit', '-m', 'chore(memory): snapshot local changes before conflict recovery', '--quiet')
+    }
+
+    $fetchRes = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('fetch', 'origin', '--quiet')
+    if ($fetchRes.ExitCode -ne 0) { return $false }
+
+    $mergeRes = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('merge', '--no-edit', '@{u}', '--quiet')
+    if ($mergeRes.ExitCode -eq 0) {
+        return $true
+    }
+
+    $inMerge = Test-Path -LiteralPath (Join-Path $gitDir 'MERGE_HEAD')
+    if (-not $inMerge) {
+        return $false
+    }
+
+    $diffRes = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('diff', '--name-only', '--diff-filter=U')
+    $conflicts = @($diffRes.Output | Where-Object { $_ -and $_.Trim() })
+    if (-not $conflicts) {
+        $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('merge', '--abort')
+        return $false
+    }
+
+    $rawHost = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { 'windows' }
+    $safeHost = ($rawHost.ToLowerInvariant() -replace '[^a-z0-9-]+', '-').Trim('-')
+    if (-not $safeHost) { $safeHost = 'local' }
+    $stampTag = (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss', [System.Globalization.CultureInfo]::InvariantCulture)
+
+    foreach ($relPath in $conflicts) {
+        $relNorm = $relPath.Trim()
+        $fullPath = Join-Path $MemoryRepoDir ($relNorm -replace '/', '\')
+
+        $oursOk = $false
+        $oursRes = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('checkout', '--ours', '--', $relNorm)
+        if ($oursRes.ExitCode -eq 0 -and (Test-Path -LiteralPath $fullPath)) {
+            $oursOk = $true
+            if ($relNorm -like 'notes/*.md' -and $relNorm -notlike '*.conflict-*.md') {
+                $dir = Split-Path -Path $fullPath -Parent
+                $base = [System.IO.Path]::GetFileNameWithoutExtension($fullPath)
+                $conflictFullPath = Join-Path $dir "$base.conflict-$safeHost-$stampTag.md"
+                Copy-Item -LiteralPath $fullPath -Destination $conflictFullPath -Force
+                $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('add', '--', $conflictFullPath)
+            }
+        }
+
+        $theirsRes = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('checkout', '--theirs', '--', $relNorm)
+        if ($theirsRes.ExitCode -eq 0 -and (Test-Path -LiteralPath $fullPath)) {
+            $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('add', '--', $relNorm)
+        } elseif ($oursOk -and (Test-Path -LiteralPath $fullPath)) {
+            $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('add', '--', $relNorm)
+        } else {
+            $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('rm', '-f', '--quiet', '--', $relNorm)
+        }
+    }
+
+    $commitRes = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('commit', '--no-edit', '-m', "chore(memory): auto-recover conflict from $safeHost", '--quiet')
+    if ($commitRes.ExitCode -ne 0) {
+        $null = Invoke-Git -RepoDir $MemoryRepoDir -GitArgs @('merge', '--abort')
+        return $false
+    }
+    return $true
+}
+
 $lockPath = $null
 $lockAcquired = $false
 
@@ -97,35 +200,33 @@ try {
     $env:GIT_TERMINAL_PROMPT = '0'
 
     if ($Action -eq 'pull') {
-        $null = & git -C $memoryRepoDir rev-parse --verify HEAD 2>$null
-        if ($LASTEXITCODE -eq 0) {
-            & git -C $memoryRepoDir pull --rebase --autostash --quiet 2>$null
-            if ($LASTEXITCODE -eq 0) {
+        $headRes = Invoke-Git -RepoDir $memoryRepoDir -GitArgs @('rev-parse', '--verify', 'HEAD')
+        if ($headRes.ExitCode -eq 0) {
+            if (Invoke-PullWithConflictRecovery -MemoryRepoDir $memoryRepoDir) {
                 Write-SyncStamp -StampFile $stampFile
             }
         }
     } elseif ($Action -eq 'push') {
-        $dirty = & git -C $memoryRepoDir status --porcelain 2>$null
+        $dirtyRes = Invoke-Git -RepoDir $memoryRepoDir -GitArgs @('status', '--porcelain')
         $committed = $false
-        if ($LASTEXITCODE -eq 0 -and $dirty) {
-            & git -C $memoryRepoDir add -A 2>$null
+        if ($dirtyRes.ExitCode -eq 0 -and $dirtyRes.Output) {
+            $null = Invoke-Git -RepoDir $memoryRepoDir -GitArgs @('add', '-A')
             $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
             $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { 'windows' }
-            & git -C $memoryRepoDir commit -m "chore(memory): sync from $hostName ($stamp)" --quiet 2>$null
-            $committed = ($LASTEXITCODE -eq 0)
+            $commitRes = Invoke-Git -RepoDir $memoryRepoDir -GitArgs @('commit', '-m', "chore(memory): sync from $hostName ($stamp)", '--quiet')
+            $committed = ($commitRes.ExitCode -eq 0)
         }
 
         $aheadCount = 0
-        $aheadRaw = & git -C $memoryRepoDir rev-list --count '@{u}..HEAD' 2>$null
-        if ($LASTEXITCODE -eq 0 -and $aheadRaw) {
-            [int]::TryParse($aheadRaw.Trim(), [ref]$aheadCount) | Out-Null
+        $aheadRes = Invoke-Git -RepoDir $memoryRepoDir -GitArgs @('rev-list', '--count', '@{u}..HEAD')
+        if ($aheadRes.ExitCode -eq 0 -and $aheadRes.Output) {
+            [int]::TryParse(($aheadRes.Output | Select-Object -First 1).Trim(), [ref]$aheadCount) | Out-Null
         }
 
         if ($committed -or $aheadCount -gt 0) {
-            & git -C $memoryRepoDir pull --rebase --autostash --quiet 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                & git -C $memoryRepoDir push --quiet 2>$null
-                if ($LASTEXITCODE -eq 0) {
+            if (Invoke-PullWithConflictRecovery -MemoryRepoDir $memoryRepoDir) {
+                $pushRes = Invoke-Git -RepoDir $memoryRepoDir -GitArgs @('push', '--quiet')
+                if ($pushRes.ExitCode -eq 0) {
                     Write-SyncStamp -StampFile $stampFile
                 }
             }

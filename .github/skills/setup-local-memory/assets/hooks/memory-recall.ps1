@@ -34,7 +34,7 @@ function Get-NoteCatalogLines {
         [string]$Tag
     )
     if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return @() }
-    $files = Get-ChildItem -LiteralPath $Directory -Filter '*.md' -File | Sort-Object Name
+    $files = Get-ChildItem -LiteralPath $Directory -Filter '*.md' -File | Where-Object { $_.Name -notlike '*.conflict-*.md' } | Sort-Object Name
     if (-not $files) { return @() }
 
     $lines = @()

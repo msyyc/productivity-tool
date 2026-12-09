@@ -293,10 +293,14 @@ function Show-Status {
     if (Test-Path -LiteralPath (Join-Path $MemoryRepoDir '.git')) {
         $remoteUrl = (& git -C $MemoryRepoDir remote get-url origin 2>$null)
         $dirty = (& git -C $MemoryRepoDir status --porcelain 2>$null)
-        $globalCount = (Get-ChildItem -LiteralPath (Join-Path $MemoryRepoDir 'notes\global') -Filter '*.md' -File -ErrorAction SilentlyContinue | Measure-Object).Count
-        $repoCount = (Get-ChildItem -LiteralPath (Join-Path $MemoryRepoDir 'notes\repos') -Filter '*.md' -File -Recurse -ErrorAction SilentlyContinue | Measure-Object).Count
+        $globalCount = (Get-ChildItem -LiteralPath (Join-Path $MemoryRepoDir 'notes\global') -Filter '*.md' -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*.conflict-*.md' } | Measure-Object).Count
+        $repoCount = (Get-ChildItem -LiteralPath (Join-Path $MemoryRepoDir 'notes\repos') -Filter '*.md' -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*.conflict-*.md' } | Measure-Object).Count
+        $conflictCount = (Get-ChildItem -LiteralPath (Join-Path $MemoryRepoDir 'notes') -Filter '*.conflict-*.md' -File -Recurse -ErrorAction SilentlyContinue | Measure-Object).Count
         Write-Ok "Memory repo: $MemoryRepoDir (origin: $remoteUrl)"
         Write-Ok "Notes: $globalCount global, $repoCount repo-specific"
+        if ($conflictCount -gt 0) {
+            Write-Warn "Pending conflict copies awaiting automatic merge: $conflictCount"
+        }
         if ($dirty) {
             Write-Warn 'Memory repo has uncommitted local changes.'
         } else {
