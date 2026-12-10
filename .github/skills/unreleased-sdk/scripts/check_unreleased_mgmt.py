@@ -36,6 +36,12 @@ PYPI_PROJECT_URL = "https://pypi.org/project/{package}/#history"
 # Packages excluded from the unreleased-version scan.
 SKIP_PACKAGES = {"azure-mgmt-core"}
 
+# Specific (package, version) pairs intentionally left unreleased.
+SKIP_VERSIONS = {
+    # https://github.com/Azure/azure-sdk-for-python/pull/49912
+    ("azure-mgmt-aiinfraoptimization", "1.0.0b2"),
+}
+
 # Skip packages whose latest CHANGELOG entry is older than this many months.
 MAX_AGE_MONTHS = 6
 
@@ -189,6 +195,8 @@ def process(repo_root: Path, changelog: Path) -> Optional[Tuple[str, str, str, s
     if not parsed:
         return None
     version, date_str = parsed
+    if (package, version) in SKIP_VERSIONS:
+        return None
     # Skip stale entries whose latest CHANGELOG date is older than MAX_AGE_MONTHS.
     if is_older_than_max_age(date_str):
         return None

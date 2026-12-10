@@ -43,7 +43,7 @@ The script will:
 4. Parse each CHANGELOG's latest version header (`## <version> (<date>)`).
 5. Query the PyPI JSON API to check whether that version is already published.
 6. Collect the packages whose latest version is **missing** from PyPI, skipping
-   `azure-mgmt-core` and any package whose latest CHANGELOG entry is older than 6 months.
+   `azure-mgmt-core`, configured intentionally-unreleased `(package, version)` pairs, and any package whose latest CHANGELOG entry is older than 6 months.
 7. Print progress to **stderr** and a Markdown table to **stdout**.
 
 ## Output
@@ -72,5 +72,7 @@ Total: 4 package(s) with an unreleased latest CHANGELOG version.
 - Scope is **azure-mgmt-*** management-plane packages only (matches the reference PR).
 - A version counts as "unreleased" when the package's latest CHANGELOG version string is not present
   in the package's PyPI `releases`. Packages never published to PyPI are also reported as unreleased.
-- `azure-mgmt-core` is always excluded, and packages whose latest CHANGELOG entry is dated more than
-  6 months ago are skipped as stale (entries with no/unparseable date are kept).
+- `azure-mgmt-core` is always excluded, configured intentionally-unreleased `(package, version)`
+  pairs in `SKIP_VERSIONS` (such as `azure-mgmt-aiinfraoptimization` `1.0.0b2`) are skipped, and
+  packages whose latest CHANGELOG entry is dated more than 6 months ago are skipped as stale
+  (entries with no/unparseable date are kept).
