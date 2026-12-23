@@ -26,3 +26,10 @@
 ## Rules
 
 - If you need to create scripts for some tasks, create them under `temp` folder and delete them after the task is done.
+
+## Skills that use external systems
+
+- Keep stable procedures and safety rules in skills; validate changeable external contracts before acting.
+- Prefer one tested helper over copied REST payloads. Stop if authoritative verification is unavailable or ambiguous.
+- Correct verified mismatches in the canonical skill and related tests, not only in stored memory.
+- See the [reservation skill](skills/reserve-pypi-package-name/SKILL.md) for a live pipeline preflight example.
